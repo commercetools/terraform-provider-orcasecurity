@@ -12,6 +12,7 @@ import (
 	"terraform-provider-orcasecurity/orcasecurity/custom_discovery_alert"
 	"terraform-provider-orcasecurity/orcasecurity/custom_role"
 	"terraform-provider-orcasecurity/orcasecurity/custom_sonar_alert"
+	"terraform-provider-orcasecurity/orcasecurity/custom_tags"
 	"terraform-provider-orcasecurity/orcasecurity/custom_widget"
 	"terraform-provider-orcasecurity/orcasecurity/discovery_view"
 	"terraform-provider-orcasecurity/orcasecurity/group"
@@ -206,6 +207,7 @@ func (p *orcasecurityProvider) Resources(_ context.Context) []func() resource.Re
 		custom_discovery_alert.NewCustomDiscoveryAlertResource,
 		custom_sonar_alert.NewCustomSonarAlertResource,
 		custom_role.NewCustomRoleResource,
+		custom_tags.NewCustomTagResource,
 		group.NewGroupResource,
 		business_unit.NewBusinessUnitResource,
 		custom_widget.NewCustomWidgetResource,
