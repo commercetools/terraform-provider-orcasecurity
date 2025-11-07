@@ -1,0 +1,11 @@
+# Copy this file to terraform.tfvars and fill in your actual values
+
+# Your Orca Security API Token
+# Get this from: Orca Security Dashboard → Settings → API Tokens
+orca_api_token = "your-orca-api-token-here"
+
+# Your Orca Security API Endpoint (update based on your region)
+# EU: https://app.eu.orcasecurity.io
+# US: https://app.orcasecurity.io
+# Custom: https://your-custom-domain.com
+orca_api_endpoint = "https://app.eu.orcasecurity.io"
