@@ -119,15 +119,23 @@ func (r *discoveryViewResource) Create(ctx context.Context, req resource.CreateR
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error creating discovery view",
-			"Could not create discovery view, unexpected error: "+err.Error(),
+			"Could not create discovery view, invalid JSON in query: "+err.Error(),
 		)
 		return
+	}
+
+	// Validate the query structure, especially for RiskFindings
+	if validationErr := r.validateQueryStructure(query); validationErr != nil {
+		resp.Diagnostics.AddWarning(
+			"Query Structure Warning",
+			"Query structure may have issues: "+validationErr.Error(),
+		)
 	}
 
 	createReq := api_client.DiscoveryView{
 		Name:              plan.Name.ValueString(),
 		OrganizationLevel: plan.OrganizationLevel.ValueBool(),
-		ViewType:          plan.ViewType.String()[1 : len(plan.ViewType.String())-1],
+		ViewType:          plan.ViewType.ValueString(),
 		ExtraParameters:   make(map[string]interface{}),
 		FilterData:        api_client.DiscoveryQuery{Data: query},
 	}
@@ -230,12 +238,27 @@ func (r *discoveryViewResource) Update(ctx context.Context, req resource.UpdateR
 	queryString := plan.FilterData.Data.ValueString()
 	query := make(map[string]interface{})
 	err := json.Unmarshal([]byte(queryString), &query)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Error updating discovery view",
+			"Could not update discovery view, invalid JSON in query: "+err.Error(),
+		)
+		return
+	}
+
+	// Validate the query structure, especially for RiskFindings
+	if validationErr := r.validateQueryStructure(query); validationErr != nil {
+		resp.Diagnostics.AddWarning(
+			"Query Structure Warning",
+			"Query structure may have issues: "+validationErr.Error(),
+		)
+	}
 
 	updateReq := api_client.DiscoveryView{
 		ID:                plan.ID.ValueString(),
 		Name:              plan.Name.ValueString(),
 		OrganizationLevel: plan.OrganizationLevel.ValueBool(),
-		ViewType:          plan.ViewType.String()[1 : len(plan.ViewType.String())-1],
+		ViewType:          plan.ViewType.ValueString(),
 		ExtraParameters:   make(map[string]interface{}),
 		FilterData:        api_client.DiscoveryQuery{Data: query},
 	}
@@ -287,7 +310,7 @@ func (r *discoveryViewResource) Delete(ctx context.Context, req resource.DeleteR
 		return
 	}
 
-	err := r.apiClient.DeleteDiscoveryView(state.ID.String()[1 : len(state.ID.String())-1])
+	err := r.apiClient.DeleteDiscoveryView(state.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error deleting discovery view",
@@ -295,4 +318,48 @@ func (r *discoveryViewResource) Delete(ctx context.Context, req resource.DeleteR
 		)
 		return
 	}
+}
+
+// validateQueryStructure validates the query structure and provides helpful warnings for common issues
+func (r *discoveryViewResource) validateQueryStructure(query map[string]interface{}) error {
+	// Check if this query uses RiskFindings
+	if r.containsRiskFindings(query) {
+		tflog.Debug(context.Background(), "Query contains RiskFindings, validating structure")
+		
+		// Provide guidance about RiskFindings usage
+		if models, ok := query["models"].([]interface{}); ok {
+			if len(models) > 0 && models[0] != "Alert" {
+				return fmt.Errorf("RiskFindings queries typically work with 'Alert' model, found: %v", models)
+			}
+		}
+	}
+	
+	return nil
+}
+
+// containsRiskFindings recursively checks if the query contains RiskFindings references
+func (r *discoveryViewResource) containsRiskFindings(data interface{}) bool {
+	switch v := data.(type) {
+	case map[string]interface{}:
+		// Check if this map has a key "RiskFindings"
+		if _, exists := v["key"]; exists {
+			if key, ok := v["key"].(string); ok && key == "RiskFindings" {
+				return true
+			}
+		}
+		// Recursively check all values
+		for _, value := range v {
+			if r.containsRiskFindings(value) {
+				return true
+			}
+		}
+	case []interface{}:
+		// Recursively check all array elements
+		for _, item := range v {
+			if r.containsRiskFindings(item) {
+				return true
+			}
+		}
+	}
+	return false
 }
